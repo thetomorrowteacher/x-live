@@ -15526,5 +15526,172 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
 </script>
 <!-- PFLX game controllers (PS5, Backbone, Xbox): d-pad/stick moves a highlight, ✕/A selects, ○/B goes back -->
 <script src="pflx-gamepad.js" defer></script>
+<style id="xl-interfaces-css">
+/* PATCH X-LIVE v1.00 -- Interface Drop: each live session promotes Reality Warp Interfaces players collect with X-Coin */
+.xi-card{border-radius:16px;padding:16px;margin-bottom:14px;border:1px solid rgba(195,60,255,.45);background:radial-gradient(120% 140% at 0% 0%,rgba(195,60,255,.2),transparent 60%),radial-gradient(120% 140% at 100% 100%,rgba(0,240,255,.12),transparent 60%),rgba(10,14,34,.85);position:relative;overflow:hidden}
+.xi-card:before{content:'';position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 80%,rgba(255,255,255,.07) 88%,transparent 96%);animation:xiSpin 8s linear infinite;pointer-events:none}
+@keyframes xiSpin{to{transform:rotate(360deg)}}
+.xi-card>*{position:relative}
+.xi-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.xi-h .cardT{margin:0;color:#f0d0ff}
+.xi-sub{font-size:12px;color:#a9b6dc;margin-bottom:12px}
+.xi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.xi-it{--rc:#8fa3c4;border-radius:14px;padding:2px;background:linear-gradient(140deg,var(--rc),rgba(255,255,255,.05) 45%,var(--rc))}
+.xi-it[data-r="R"]{--rc:#3aa0ff}.xi-it[data-r="E"]{--rc:#c33cff}.xi-it[data-r="L"]{--rc:#ffd75a;box-shadow:0 0 22px rgba(255,215,90,.25)}
+.xi-in{border-radius:12px;background:#0a1024;overflow:hidden;height:100%;display:flex;flex-direction:column}
+.xi-sw{height:84px;display:flex;align-items:center;justify-content:center;font-size:36px;position:relative;background:radial-gradient(90% 120% at 30% 20%,var(--sc),transparent 70%),linear-gradient(160deg,rgba(255,255,255,.06),rgba(0,0,0,.5)),#070b18}
+.xi-sw b{position:absolute;top:7px;left:7px;font-size:9px;letter-spacing:.08em;padding:3px 7px;border-radius:7px;background:#00f0ff;color:#04121a}
+.xi-bd{padding:10px 11px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.xi-n{font-weight:700;font-size:13px;color:#e8f1ff}
+.xi-r{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--rc)}
+.xi-bd .bigbtn{margin-top:auto;width:100%;padding:8px 10px;font-size:10px}
+.xs-xi{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.xs-xi .ch{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.12);font-size:12px}
+.xs-xi .ch input{width:76px;padding:4px 6px;font-size:12px}
+.xs-xi .ch button{background:none;border:0;color:#ff8a8a;cursor:pointer;font-size:13px}
+@media (prefers-reduced-motion:reduce){.xi-card:before{animation:none}}
+</style>
+<script id="xl-interfaces">
+/* PATCH X-LIVE v1.00 -- REALITY WARP INTERFACES (Ennis, 15 Dec 2026: "much like nitro but for players").
+   Hosts pick each session's Interface Drop in the session editor (or X-Live auto-picks 3 from the session id).
+   Going live publishes app_data 'pflx_skin_drop'. Players collect them in the X-Live Marketplace: X-Live only
+   ASKS the Console ({type:'pflx_skin_buy'}); the Console checks the drop and the balance, charges XC through
+   PflxDataBus and records the Interface in My Interfaces, then answers {type:'pflx_skin_result'}. */
+(function () {
+  'use strict';
+  var CAT = [["afrofuturistic","Neon Afrofuturistic","✨","#ff6ec7","L"],["cyberpunk","Cyberpunk Neon","🔫","#39ff14","R"],["voidwalker","Void Walker","🌀","#8b5cf6","R"],["clouddesk","Technodrome","👁️","#1f5fae","C"],["mechanical","Mechanical Metal","⚙️","#a8b4c0","C"],["collage","College Board","📌","#e85d04","C"],["neonpulse","Neon Pulse Synthwave","🌇","#ff00ff","R"],["allblack","All Black (OLED Mono)","🖤","#e5e5e5","C"],["vadervoid","VaderVoid","🔴","#ff1a1a","E"],["corporate","Corporate Executive","💼","#eab308","C"],["retrofuturistic","Retrofuturistic","📺","#f97316","C"],["nintendored","Nintendo Red","🎮","#E60012","C"],["metroidprime","Metroid Prime","🤖","#ff7a1a","E"],["splatoon","Splatoon Inkopolis","🐙","#ff2e8a","E"],["ps1classic","PlayStation Classic","🎯","#5f8bbe","C"],["ps5cosmic","PS5 Cosmic","🎲","#0070d1","E"],["bloodborne","Bloodborne Yharnam","🕯️","#8a1414","E"],["bloomberg","Bloomberg Terminal","📊","#f99e1c","C"],["frutigeraero","Frutiger Aero","💧","#29B6F6","C"],["vaporwave","Vaporwave","🌴","#FF71CE","R"],["solarpunk","Solarpunk","🌿","#43A047","R"],["wackypromo","Wacky Promo","📣","#FFD500","C"],["dorfic","DORFic","🔶","#FF6A00","C"],["steampunk","Steampunk","🕰️","#D4A017","R"],["nightcave","Night Cave","🦇","#5aa9ff","R"],["repulsor","Repulsor HUD","🛡️","#f2b632","L"],["kineticsand","Kinetic Sand","💜","#a06bff","R"],["crystalarchive","Crystal Archive","💎","#bfe9ff","L"],["apexcorp","Apex Corp","🏢","#12a35e","C"],["orbitalspheres","Orbital Spheres","🔮","#3aa0ff","E"],["capsulelab","Capsule Lab","💊","#2f7fd6","C"],["starshipconsole","Starship Console","🖖","#ff9c00","E"],["guardiangiant","Guardian Giant","⏱️","#d7262e","R"],["scarabsymbiote","Scarab Symbiote","🪲","#31e1ff","E"],["neonight","Neo Night","🌃","#ff2238","R"],["tomorrowspires","Tomorrow Spires","🚀","#1aa6a6","R"],["lionforce","Lion Force","🦁","#f5c542","R"],["mobileframe","Mobile Frame","🤖","#2f5bdc","C"],["morphgrid","Morph Grid","⚡","#e5202e","R"],["cybertrooper","Cyber Trooper","🥽","#c33cff","R"],["neonarena","Neon Arena","🕹️","#ff2bd6","E"],["codefall","Code Fall","💊","#39ff7a","E"],["timecircuit","Time Circuit","⏰","#ffb300","E"],["gridcycle","Grid Cycle","💿","#7fe9ff","E"],["redgrid","Red Grid","🔺","#ff2a1e","C"],["skypad","Sky Pad","🛸","#39c2c9","C"],["portalgarage","Portal Garage","🌀","#97ce4c","R"],["spinnerhaze","Spinner Haze","🌧️","#ff9d2e","R"],["sleevestack","Sleeve Stack","🧬","#8ff3ff","R"],["bluebuster","Blue Buster","🔵","#59e0ff","C"],["sabercrimson","Saber Crimson","⚔️","#ff2d43","L"],["datapartner","Data Partner","🥚","#ff9a1f","C"],["goldshowman","Gold Showman","⭐","#ffd75a","E"],["redcolony","Red Colony","🪐","#ff5a36","R"],["technoorganic","Techno Organic","🦾","#ffb21e","R"],["flightring","Flight Ring","💍","#e5a50a","R"],["dangersim","Danger Sim","🧠","#ffd400","C"],["exectower","Executive Tower","🏙️","#d6b26e","C"],["chromesprawl","Chrome Sprawl","⚠️","#fcee0a","R"],["ancestralfuture","Ancestral Future","🌍","#e8a317","L"],["realmbridge","Realm Bridge","🌈","#f4d27a","L"]];
+  var RN = { C: 'Common', R: 'Rare', E: 'Epic', L: 'Legendary' }, PRICE = { C: 250, R: 500, E: 900, L: 1500 }, MAXDROP = 4;
+  var BY = {}; CAT.forEach(function (c) { BY[c[0]] = { id: c[0], name: c[1], icon: c[2], color: c[3], r: c[4] }; });
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function inPF() { try { return window.parent !== window; } catch (e) { return true; } }
+  function send(o) { try { window.parent.postMessage(JSON.stringify(o), '*'); } catch (e) {} }
+  function floorOf(id) { return Math.ceil(PRICE[(BY[id] || {}).r || 'C'] * 0.5); }
+  function priceOf(id, d) { var p = d && d.prices && Number(d.prices[id]); return Math.max(floorOf(id), p > 0 ? Math.round(p) : PRICE[(BY[id] || {}).r || 'C']); }
+  function hash(s) { var h = 2166136261; s = String(s || ''); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  // Auto-rotation when the host picks nothing: one Epic/Legendary, one Rare, one Common, chosen from the session id.
+  function autoPick(seed) {
+    var h = hash(seed), pools = [CAT.filter(function (c) { return c[4] === 'E' || c[4] === 'L'; }), CAT.filter(function (c) { return c[4] === 'R'; }), CAT.filter(function (c) { return c[4] === 'C'; })];
+    return pools.map(function (p, i) { return p.length ? p[(h >>> (i * 5)) % p.length][0] : null; }).filter(Boolean);
+  }
+  function dropFor(s) {
+    var sd = (s && s.skinDrop) || {}, ids = (sd.ids || []).filter(function (id) { return BY[id]; }).slice(0, MAXDROP);
+    var auto = !ids.length; if (auto) ids = autoPick(s && s.id);
+    var prices = {}; ids.forEach(function (id) { prices[id] = priceOf(id, sd); });
+    return { v: 1, sessionId: (s && s.id) || '', title: (s && s.title) || 'Live session', ids: ids, prices: prices, auto: auto, by: (L.me && (L.me.brand || L.me.id)) || 'host', updatedAt: Date.now() };
+  }
+
+  // ── host: publish the drop when a session goes live ──
+  function publishDrop(s) { if (!s || typeof kvSave !== 'function') return Promise.resolve(false); var d = dropFor(s); X.drop = d; return Promise.resolve(kvSave('pflx_skin_drop', d)); }
+  var _act = window.pflxActivateSession;
+  if (typeof _act === 'function') {
+    window.pflxActivateSession = function (s) { var r = _act.apply(this, arguments); try { if (L.isHost) publishDrop(s); } catch (e) { console.warn('[xl-interfaces] publish', e); } return r; };
+  }
+
+  // ── host: Interface Drop picker in the session editor ──
+  function pickerHtml(s) {
+    var sd = s.skinDrop || (s.skinDrop = { ids: [], prices: {} }), ids = sd.ids || (sd.ids = []), auto = autoPick(s.id);
+    var opts = ['L', 'E', 'R', 'C'].map(function (r) {
+      return '<optgroup label="' + RN[r] + ' · ' + PRICE[r] + ' XC">' + CAT.filter(function (c) { return c[4] === r && ids.indexOf(c[0]) < 0; }).map(function (c) { return '<option value="' + c[0] + '">' + esc(c[2] + ' ' + c[1]) + '</option>'; }).join('') + '</optgroup>';
+    }).join('');
+    return '<div class="card" style="margin-top:14px" id="xi-picker"><div class="cardT">⚡ Interface Drop</div>' +
+      '<div style="font-size:12px;color:#8a93b8">The Reality Warp Interfaces this session promotes. Players collect them with X-Coin in the X-Live Marketplace once you GO LIVE. Up to ' + MAXDROP + '.</div>' +
+      '<div class="xs-xi">' + (ids.length ? ids.map(function (id) {
+        var c = BY[id]; if (!c) return '';
+        return '<div class="ch">' + esc(c.icon + ' ' + c.name) + ' <small style="color:#8a93b8">' + RN[c.r] + '</small><input type="number" min="' + floorOf(id) + '" step="25" value="' + priceOf(id, sd) + '" onchange="xlInterfaces.setPrice(\'' + id + '\',this.value)" title="XC price (min ' + floorOf(id) + ')"/> XC<button type="button" onclick="xlInterfaces.remove(\'' + id + '\')" aria-label="Remove">✕</button></div>';
+      }).join('') : '<div style="font-size:12px;color:#c9b6ff">Auto-pick: ' + auto.map(function (id) { return esc(BY[id].icon + ' ' + BY[id].name); }).join(' · ') + '</div>') + '</div>' +
+      (ids.length < MAXDROP ? '<div style="display:flex;gap:8px;margin-top:10px"><select id="xiAdd" style="flex:1"><option value="">+ Add a Reality Warp Interface…</option>' + opts + '</select><button class="bigbtn green" style="padding:7px 12px;font-size:9px" onclick="xlInterfaces.add(document.getElementById(\'xiAdd\').value)">ADD</button></div>' : '') +
+      '</div>';
+  }
+  var _rlb = window.rLiveBuilder;
+  if (typeof _rlb === 'function') {
+    window.rLiveBuilder = function () {
+      var h = _rlb.apply(this, arguments), s = L.liveEditingSession;
+      try {
+        var mark = '<div style="margin-top:14px;display:flex;gap:8px"><button class="bigbtn gold" onclick="liveSaveSessionForm()">';
+        var i = h.lastIndexOf(mark); if (s && i >= 0) h = h.slice(0, i) + pickerHtml(s) + h.slice(i);
+      } catch (e) { console.warn('[xl-interfaces] picker', e); }
+      return h;
+    };
+  }
+  function add(id) { var s = L.liveEditingSession; if (!s || !BY[id]) return; var sd = s.skinDrop || (s.skinDrop = { ids: [], prices: {} }); if (sd.ids.indexOf(id) < 0 && sd.ids.length < MAXDROP) sd.ids.push(id); render(); }
+  function remove(id) { var s = L.liveEditingSession; if (!s || !s.skinDrop) return; s.skinDrop.ids = s.skinDrop.ids.filter(function (x) { return x !== id; }); if (s.skinDrop.prices) delete s.skinDrop.prices[id]; render(); }
+  function setPrice(id, v) { var s = L.liveEditingSession; if (!s || !s.skinDrop) return; var n = Math.round(Number(v) || 0); s.skinDrop.prices = s.skinDrop.prices || {}; s.skinDrop.prices[id] = Math.max(floorOf(id), n); }
+
+  // ── players: the drop in the X-Live Marketplace ──
+  var X = { drop: null, owned: null, equipped: null, pending: {}, loadedAt: 0 };
+  function refresh(force) {
+    if (!force && Date.now() - X.loadedAt < 15000) return;
+    X.loadedAt = Date.now();
+    Promise.resolve(typeof kvLoad === 'function' ? kvLoad('pflx_skin_drop') : null).then(function (d) {
+      if (d && Array.isArray(d.ids)) { var was = JSON.stringify(X.drop); X.drop = d; if (was !== JSON.stringify(d) && L.screen === 'shop') render(); }
+    }, function () {});
+    var me = (typeof myRecord === 'function') ? myRecord() : null;
+    if (inPF() && me && me.id && !L.isHost) send({ type: 'pflx_skin_collection_request', playerId: me.id });
+  }
+  function itemHtml(id, d) {
+    var c = BY[id]; if (!c) return '';
+    var own = X.owned && X.owned.indexOf(id) >= 0, eq = X.equipped === id, busy = X.pending[id], cost = priceOf(id, d);
+    var btn = L.isHost ? '<button class="bigbtn ghost" disabled>' + cost.toLocaleString() + ' XC · PLAYERS ONLY</button>'
+      : own ? (eq ? '<button class="bigbtn ghost" disabled>EQUIPPED</button>' : '<button class="bigbtn" onclick="xlInterfaces.equip(\'' + id + '\')">EQUIP</button>')
+        : '<button class="bigbtn gold"' + (busy ? ' disabled' : '') + ' onclick="xlInterfaces.buy(\'' + id + '\')">' + (busy ? 'COLLECTING…' : 'COLLECT · ' + cost.toLocaleString() + ' XC') + '</button>';
+    return '<div class="xi-it" data-r="' + c.r + '"><div class="xi-in"><div class="xi-sw" style="--sc:' + esc(c.color) + '88">' + esc(c.icon) + (own ? '<b>OWNED</b>' : '') + '</div>' +
+      '<div class="xi-bd"><div class="xi-n">' + esc(c.name) + '</div><div class="xi-r">' + RN[c.r] + ' Reality Warp Interface</div>' + btn + '</div></div></div>';
+  }
+  function shopCard() {
+    refresh(false);
+    var d = X.drop, ids = d && d.ids ? d.ids.filter(function (id) { return BY[id]; }) : [];
+    if (!ids.length) return '<div class="card xi-card" id="xi-drop"><div class="xi-h"><div class="cardT">⚡ INTERFACE DROP</div></div><div class="xi-sub" style="margin:0">No Interface Drop yet. When your host goes live, this session\'s Reality Warp Interfaces appear here to collect with X-Coin.</div></div>';
+    return '<div class="card xi-card" id="xi-drop"><div class="xi-h"><div class="cardT">⚡ INTERFACE DROP</div>' +
+      (L.isHost ? '' : '<button class="bigbtn ghost" style="margin-left:auto;padding:6px 10px;font-size:9px" onclick="xlInterfaces.openCollection()">MY INTERFACES</button>') + '</div>' +
+      '<div class="xi-sub">From <b style="color:#e8d6ff">' + esc(d.title || 'Live session') + '</b> · Collect a Reality Warp Interface with X-Coin, then equip it to make your Console yours. Collected Interfaces are yours to keep.</div>' +
+      '<div class="xi-grid">' + ids.map(function (id) { return itemHtml(id, d); }).join('') + '</div></div>';
+  }
+  var _rs = window.rShop;
+  window.rShop = function () { return shopCard() + (typeof _rs === 'function' ? _rs.apply(this, arguments) : ''); };
+
+  function buy(id) {
+    var c = BY[id], d = X.drop, me = (typeof myRecord === 'function') ? myRecord() : null; if (!c || !me) return;
+    if (L.isHost) { toast('Hosts don\'t collect Interfaces. Players do.'); return; }
+    if (!inPF()) { toast('Open X-Live from PFLX to collect Reality Warp Interfaces.'); return; }
+    var cost = priceOf(id, d);
+    if ((me.xc || 0) < cost) { toast('Not enough XC. You need ' + cost.toLocaleString() + ' XC.'); return; }
+    modal('<div class="cardT">Collect ' + esc(c.icon + ' ' + c.name) + '?</div><div style="font-size:13px;color:#aeb6d8">This ' + RN[c.r] + ' Reality Warp Interface costs <b style="color:#ffd166">' + cost.toLocaleString() + ' XC</b>. It goes into My Interfaces for good, and you can equip it any time.</div>' +
+      '<div style="margin-top:14px;display:flex;gap:8px"><button class="bigbtn gold" onclick="xlInterfaces.confirm(\'' + id + '\')">COLLECT</button><button class="bigbtn ghost" onclick="modalClose()">CANCEL</button></div>');
+  }
+  function confirmBuy(id) {
+    var me = myRecord(), d = X.drop; modalClose(); if (!me || X.pending[id]) return;
+    var ack = 'xi-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    X.pending[id] = ack; render();
+    send({ type: 'pflx_skin_buy', playerId: me.id, skinId: id, price: priceOf(id, d), sessionId: (d && d.sessionId) || '', ackId: ack });
+    setTimeout(function () { if (X.pending[id] === ack) { delete X.pending[id]; render(); toast('No answer from PFLX. Nothing was spent. Try again.'); } }, 15000);
+  }
+  function equip(id) { var me = myRecord(); if (!me || !inPF()) return; send({ type: 'pflx_skin_equip', playerId: me.id, skinId: id }); X.equipped = id; render(); toast('🌀 ' + (BY[id] || {}).name + ' equipped'); }
+  window.addEventListener('message', function (e) {
+    var m = e.data; if (typeof m === 'string') { if (m.indexOf('pflx_skin_') < 0) return; try { m = JSON.parse(m); } catch (er) { return; } }
+    if (!m || typeof m.type !== 'string') return;
+    var me = (typeof myRecord === 'function') ? myRecord() : null;
+    if (m.type === 'pflx_skin_collection' && me && m.playerId === me.id) {
+      X.owned = m.owned || []; X.equipped = m.equipped || null; if (L.screen === 'shop') render();
+    } else if (m.type === 'pflx_skin_result') {
+      var id = m.skinId; if (X.pending[id]) delete X.pending[id];
+      if (m.ok) {
+        X.owned = m.owned || (X.owned || []).concat([id]);
+        if (me && m.playerId === me.id && typeof m.xc === 'number') me.xc = m.xc;
+        try { liteLog(m.playerId, 'interface', ((BY[id] || {}).name || id) + ' (Reality Warp Interface)', -(m.cost || 0)); } catch (er) {}
+        toast('🌀 ' + ((BY[id] || {}).name || id) + ' collected! Equip it from here or My Interfaces.');
+      } else toast(m.message || 'That didn\'t go through. Nothing was spent.');
+      render();
+    } else if (m.type === 'pflx_market_open' && m.tab === 'interfaces') {
+      setTimeout(function () { var el = document.getElementById('xi-drop'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+    }
+  });
+  setInterval(function () { try { if (L.screen === 'shop' && document.visibilityState === 'visible') refresh(true); } catch (e) {} }, 60000);
+
+  window.xlInterfaces = { CAT: CAT, BY: BY, PRICE: PRICE, autoPick: autoPick, dropFor: dropFor, publishDrop: publishDrop, priceOf: priceOf, floorOf: floorOf,
+    add: add, remove: remove, setPrice: setPrice, buy: buy, confirm: confirmBuy, equip: equip, shopCard: shopCard, refresh: refresh, state: X,
+    openCollection: function () { send({ type: 'pflx_skin_open' }); } };
+})();
+</script>
+
 </body>
 </html>
