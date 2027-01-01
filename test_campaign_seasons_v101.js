@@ -83,6 +83,31 @@ const ok = (c, m, x) => { assert.ok(c, m + (x === undefined ? '' : ' -> ' + JSON
   ok(M.item.join() === 'epsilon,zeta' && M.two.join() === 'theta,iota' && M.one.join() === 'zeta' && !M.none.length && !M.eta.length, 'records match by template key first, then by every letter in the name', M);
   ok(M.rec.join() === 'new1,new1', 'a running checkpoint wins over an older one with the same letter');
   ok(M.days.join() === 'gamma,gamma,gamma,delta,delta', 'the date picks the letter inside a two-week checkpoint', M.days);
+  // two cohorts at once: one in Season 1, one in Season 2; names are a group of two cohorts and a plain one
+  const C = await pg.evaluate(async () => {
+    const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), rec = (id, item, who, status) => ({ id, name: 'Checkpoint ' + id, templateItem: item, status, startDate: day(-3), endDate: day(10), assignedTo: who });
+    window.__two = { cohortGroups: [{ id: 'cg-1', name: 'New Crew', cohorts: ['Lab A', 'Lab B'] }, { id: 'cg-2', name: 'Veterans', cohorts: [] }],
+      pflx_mc_checkpoints: { items: [rec('open', 's1-c3', 'all', 'active'), rec('new', 's1-c1', ['New Crew'], 'active'), rec('vet', 's2-c1', ['cg-2'], 'active'), rec('vetold', 's1-c1', ['Veterans'], 'completed')] } };
+    const was = window.kvLoad; window.kvLoad = async k => window.__two[k] ? JSON.parse(JSON.stringify(window.__two[k])) : null; window.saveSession = async s => s; window.__toast = []; window.toast = m => window.__toast.push(m);
+    const X = xlChain, go = async o => { const s = X.buildSession({ cpMode: 'mc' }, null, null); Object.assign(s, { id: 'T' }, o); await X.followMC(s); return s.checkpoint || null; }, out = {};
+    L.isHost = true; L.realIsHost = true; L.cfg.cohorts = [];
+    out.a = await go({ allCohorts: false, cohorts: ['lab b'] }); out.v = await go({ allCohorts: false, cohorts: ['Veterans'] }); out.other = await go({ allCohorts: false, cohorts: ['Visitors'] });
+    out.both = await go({ allCohorts: true, cohorts: [], checkpoint: 'zeta' }); out.warned = window.__toast.length;
+    out.old = X.mcFor(X.state.recs, ['Veterans']).alpha.id; out.runs = X.runningCohorts(X.state.recs, []).map(r => r.label + ':' + r.key);
+    // the builder
+    await X.open(); const sel = (id, v) => { const e = document.getElementById(id); e.value = v; e.onchange(); };
+    out.before = !!document.getElementById('xcCoh'); sel('xcCp', 'mc'); out.opts = [...document.querySelectorAll('#xcCoh option')].map(o => o.textContent);
+    out.blocked = await X.create(); sel('xcCoh', 'New Crew'); return out; });
+  ok(C.a === 'alpha' && C.v === 'nu' && C.other === 'epsilon', 'each cohort follows its own checkpoint, through its cohort group; others get the one open to everyone', C);
+  ok(C.both === 'zeta' && C.warned === 1, 'a session for cohorts on different letters keeps its checkpoint and says so', C);
+  ok(C.old === 'vetold' && C.runs.join() === 'New Crew:alpha,Veterans:nu', 'a finished season stays with its cohort', C);
+  ok(!C.before && C.opts.join('|') === 'Choose a cohort|New Crew · Season 1 · Alpha|Veterans · Season 2 · Nu' && C.blocked === null, 'the builder asks which cohort, and waits for the answer', C);
+  await shot('6-host-two-cohorts');
+  const B = await pg.evaluate(async () => { const s = await xlChain.create(); const same = xlChain.runningCohorts([{ status: 'active', who: ['a'], cohorts: ['a'], label: 'a', letters: ['alpha'] }, { status: 'active', who: ['b'], cohorts: ['b'], label: 'b', letters: ['alpha'] }], []); L.liveEditingSession = null;
+    window.kvLoad = async k => k === 'pflx_mc_checkpoints' ? { items: [{ id: 'new1', name: 'Checkpoint Gamma + Delta', templateItem: 's1-c2', status: 'active', startDate: '2027-02-08', endDate: '2027-02-21' }] } : null; await xlChain.loadMC(true);
+    return { cp: s.checkpoint, all: s.allCohorts, who: s.cohorts, same: same.length }; });
+  ok(B.cp === 'alpha' && B.all === false && B.who.join() === 'Lab A,Lab B', 'the session is made for the chosen cohort', B);
+  ok(B.same === 0, 'no question when both cohorts are on the same letter');
   await pg.evaluate(() => { L.isHost = true; L.realIsHost = true; L.screen = 'live'; render(); return xlChain.openSetups('gamma'); }); await pg.waitForSelector('#xsLt');
   ok(await pg.evaluate(() => document.querySelectorAll('.xc-tab').length === 20), 'Checkpoint Setups has the twenty letters');
   await shot('5-host-checkpoint-setups');

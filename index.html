@@ -11,7 +11,8 @@
        One letter is one week, two letters are one checkpoint, ten weeks a season, no dates. Every project is one level: 11 levels,
        46 quests (4 new levels: Digital Citizen, Pitch Stage, Creator's Showdown, Final Reload). All 29 older quest ids are unchanged,
        so saved progress carries over. New answers are saved in S.work. CHECKPOINT SETUPS has the 20 letters. Mission Control
-       records are matched by templateItem (s1-c1), then by the letters in the name, and are still only read.
+       records are matched by templateItem (s1-c1), then by the letters in the name, and are still only read. With two cohorts running, a session follows its own cohort's
+       checkpoint (assignedTo, through the cohort groups); the host picks the cohort when they are on different letters.
        window.PFLX_STORY is the one source: run node scripts/sync_campaign.js index.html after editing it.
      X-LIVE v0.96, Oct 6 2026 — PATCH X-LIVE v0.96: ONE CONNECTED MARKETPLACE (Ennis, 6 Oct).
        The Marketplace tab (now also on the Host Dashboard) uses the shared PflxMarket card module in X-Coin's design with four
@@ -15632,19 +15633,56 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
     const ok = (typeof kvSave === 'function') ? await kvSave(SETUP_KEY, { v: 1, items: clean, updatedAt: Date.now() }) : false;
     if (ok) S.setups = clean; return ok;
   }
-  async function loadMC(force) {
-    if (S.mc && !force) return S.mc;
+  async function loadMC(force, names) {
+    if (S.recs && S.mc && !force) { if (names) S.mc = mcFor(S.recs, names); return S.mc; }
     let d = null; try { d = (typeof kvLoad === 'function') ? await kvLoad('pflx_mc_checkpoints') : null; } catch (e) {}
     let items = d && (Array.isArray(d) ? d : d.items);
     if (!Array.isArray(items)) { try { const a = (typeof kvLoad === 'function') ? await kvLoad('checkpoints') : null; items = Array.isArray(a) ? a : (a && a.items); } catch (e) {} }
-    const map = {};
-    (Array.isArray(items) ? items : []).forEach(function (c) {
-      const ks = cpKeysFromRecord(c); if (!ks.length) return;
-      const rec = { id: c.id, name: c.name || c.title, status: c.status || '', startDate: c.startDate || '', endDate: c.endDate || '', seasonId: c.seasonId || '', letters: ks };
-      ks.forEach(function (k) { map[k] = betterRecord(map[k], rec); });
-    });
-    S.mc = map; return map;
+    let groups = null; try { if (typeof kvLoad === 'function') { groups = await kvLoad('cohortGroups'); if (!Array.isArray(groups)) { const g = await kvLoad('pflx_mc_cohortgroups'); groups = g && g.items; } } } catch (e) {}
+    S.recs = (Array.isArray(items) ? items : []).map(function (c) {
+      const ks = cpKeysFromRecord(c); if (!ks.length) return null;
+      const w = recordCohorts(c, groups);
+      return { id: c.id, name: c.name || c.title, status: c.status || '', startDate: c.startDate || '', endDate: c.endDate || '', seasonId: c.seasonId || '', letters: ks, label: w.label, cohorts: w.cohorts, who: w.who };
+    }).filter(Boolean);
+    S.mc = mcFor(S.recs, names); return S.mc;
   }
+  function low(x) { return String(x == null ? '' : x).trim().toLowerCase(); }
+  // pure: who a Mission Control checkpoint is for. assignedTo holds cohort group names (older ones hold group ids, or 'all'); a group can hold several cohorts.
+  function recordCohorts(c, groups) {
+    const out = { label: '', cohorts: [], who: [] }, names = [], a = c && c.assignedTo;
+    (Array.isArray(a) ? a : a ? [a] : []).forEach(function (x) {
+      if (!low(x) || low(x) === 'all') return;
+      const g = (Array.isArray(groups) ? groups : []).find(function (y) { return y && (low(y.id) === low(x) || low(y.name) === low(x)); });
+      const mem = g && Array.isArray(g.cohorts) && g.cohorts.length ? g.cohorts : [g ? g.name : x];
+      names.push(String(g ? g.name : x)); out.who.push(low(x), low(g ? g.name : x));
+      mem.forEach(function (m) { if (out.cohorts.indexOf(String(m)) === -1) out.cohorts.push(String(m)); out.who.push(low(m)); });
+    });
+    out.label = names.join(', '); return out;
+  }
+  // pure: the record for each letter, for these cohorts (none = everyone). While a cohort has its own running checkpoint, only its own records count; otherwise the ones open to everyone do too.
+  function mcFor(recs, names) {
+    const mine = (names || []).map(low).filter(Boolean), map = {};
+    const own = (recs || []).filter(function (x) { return x.who.some(function (w) { return mine.indexOf(w) !== -1; }); });
+    const use = !mine.length ? (recs || []) : own.some(function (x) { return x.status === 'active'; }) ? own : own.concat((recs || []).filter(function (x) { return !x.who.length; }));
+    use.forEach(function (x) { x.letters.forEach(function (k) { map[k] = betterRecord(map[k], x); }); });
+    return map;
+  }
+  // pure: the cohorts that are running different letters today, as [{ label, cohorts, key }]. Empty when there is nothing to choose between.
+  function runningCohorts(recs, names, now) {
+    const mine = (names || []).map(low).filter(Boolean), seen = {}, out = [];
+    (recs || []).forEach(function (x) {
+      if (x.status !== 'active' || !x.who.length || seen[x.label] || (mine.length && !x.who.some(function (w) { return mine.indexOf(w) !== -1; }))) return;
+      seen[x.label] = 1; out.push({ label: x.label, cohorts: x.cohorts, key: activeKey(mcFor(recs, x.cohorts), now) });
+    });
+    return out.some(function (x) { return x.key !== out[0].key; }) ? out : [];
+  }
+  function sessionCohorts(s) { return s && !s.allCohorts && Array.isArray(s.cohorts) ? s.cohorts : []; }
+  // the cohorts this host works with: an instructor's own, else the class picked on the dashboard
+  function hostCohorts() {
+    if (L.hostCapabilities && L.hostCapabilities.scopedToCohorts) return (L.me && Array.isArray(L.me.managedCohorts)) ? L.me.managedCohorts : [];
+    return (L.cfg && Array.isArray(L.cfg.cohorts)) ? L.cfg.cohorts : [];
+  }
+  function formCohorts(f) { const runs = runningCohorts(S.recs, hostCohorts()); return { runs: runs, pick: runs.find(function (x) { return x.label === (f && f.cohort); }) || null }; }
   // pure: the letter Mission Control says is running now (active first, else the upcoming one that starts soonest).
   // A checkpoint covers two weeks, so its start date decides which of its two letters today falls in.
   function activeKey(mc, now) {
@@ -15764,7 +15802,7 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
       '<div style="font-size:12px;color:#aeb6d8;margin-bottom:10px">A timed chain: each activity ends on its clock and the show moves on by itself. HOLD in Backstage stops the advance.</div>' +
       '<label>Template</label><select id="xcTpl" onchange="xlChain.sync()">' + PRESETS.map(function (p) { return '<option value="' + p.id + '"' + (f.template === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select><div class="xc-fix">' + esc(cur.note) + '</div>' +
       '<label style="margin-top:8px">Title</label><input id="xcTitle" value="' + esc(f.title) + '" oninput="xlChain.sync()" maxlength="80"/>' +
-      '<label style="margin-top:8px">Checkpoint</label><select id="xcCp" onchange="xlChain.sync()">' + cpOpts + '</select><div class="xc-fix">Fills the briefing, the Refresh videos, the workshop goals and the Exit Ticket target from the checkpoint’s setup. Following Mission Control re-reads the active checkpoint at GO LIVE (read only).</div>' +
+      '<label style="margin-top:8px">Checkpoint</label><select id="xcCp" onchange="xlChain.sync()">' + cpOpts + '</select><div class="xc-fix">Fills the briefing, the Refresh videos, the workshop goals and the Exit Ticket target from the checkpoint’s setup. Following Mission Control re-reads the active checkpoint at GO LIVE (read only).</div>' + cohortHtml(f) +
       '<div class="xc-grid">' +
       (full ? '<div><label>1 · Opening</label><div class="xc-fix">' + (f.opening === 'mindful' ? 'Mindful Moment' : 'Mission Briefing · 5 min') + '</div>' + (f.opening === 'mindful' ? '<label>Mindful length</label>' + sel('xcMind', range(1, 5), f.mindfulMin) : '') + '</div>' +
         '<div><label>2 · Nexus Frontiers (max 10)</label>' + sel('xcNexus', range(2, 10), f.nexusMin) + '</div>' : '') +
@@ -15776,12 +15814,18 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
       '<div class="xc-total">' + (plan.selfPaced ? 'Self-paced · no host clock' : 'Total <b>' + plan.totalMin + ' min</b> · ' + plan.blocks.map(function (b) { return b.min; }).join(' + ')) + '</div>' +
       '<div style="margin-top:12px;display:flex;gap:8px"><button class="bigbtn green" onclick="xlChain.create()">CREATE SESSION</button><button class="bigbtn ghost" onclick="modalClose()">CANCEL</button></div>';
   }
+  // shown only when cohorts are on different letters today, so one session cannot follow both
+  function cohortHtml(f) {
+    const c = f.cpMode === 'mc' ? formCohorts(f) : null; if (!c || !c.runs.length) return '';
+    return '<label style="margin-top:8px">Cohort</label><select id="xcCoh" onchange="xlChain.sync()"><option value="">Choose a cohort</option>' + c.runs.map(function (x) { const k = cpByKey(x.key); return '<option value="' + esc(x.label) + '"' + (c.pick === x ? ' selected' : '') + '>' + esc(x.label) + (k ? ' · Season ' + k.season + ' · ' + k.greek : '') + '</option>'; }).join('') + '</select><div class="xc-fix">These cohorts are on different checkpoints today. The session is for the one you choose.</div>';
+  }
   function readForm() {
     const g = function (id) { const el = document.getElementById(id); return el ? el.value : null; };
     const f = S.form || defaults();
     const tpl = g('xcTpl'); if (tpl && tpl !== f.template) { const p = PRESETS.find(function (x) { return x.id === tpl; }); if (p) { f.template = p.id; f.preset = p.preset; f.opening = p.opening; } }
     if (g('xcTitle') != null) f.title = g('xcTitle');
     if (g('xcCp')) f.cpMode = g('xcCp');
+    if (g('xcCoh') != null) f.cohort = g('xcCoh');
     if (g('xcMind')) f.mindfulMin = +g('xcMind');
     if (g('xcNexus')) f.nexusMin = +g('xcNexus');
     if (g('xcWork')) f.workshopMin = +g('xcWork');
@@ -15789,17 +15833,22 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
     f.events = Array.prototype.slice.call(document.querySelectorAll('.xc-ev input:checked')).map(function (el) { return el.value; });
     S.form = f; return f;
   }
-  function open() { if (!L.isHost) return; S.form = defaults(); modal(formHtml(S.form)); }
+  function open() { if (!L.isHost) return; const f = S.form = defaults(); modal(formHtml(f)); return loadMC(true).then(function () { if (S.form === f && document.getElementById('xcCp')) sync(); }); }
   function sync() { const f = readForm(); const keep = document.activeElement && document.activeElement.id; modal(formHtml(f)); if (keep) { const el = document.getElementById(keep); if (el && el.focus) { el.focus(); if (el.setSelectionRange && el.type !== 'number' && el.tagName === 'INPUT') { try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} } } } }
   async function resolveCp(f) {
     if (!f || !f.cpMode || f.cpMode === 'none') return null;
     const setups = await loadSetups(); let key = f.cpMode;
-    if (key === 'mc') { const mc = await loadMC(); key = activeKey(mc); if (!key) { try { toast('No active checkpoint found in Mission Control. Pick one by hand.'); } catch (e) {} return null; } }
+    if (key === 'mc') {
+      await loadMC(); const c = formCohorts(f);
+      if (c.runs.length && !c.pick) { try { toast('Choose a cohort. They are on different checkpoints today.'); } catch (e) {} return false; }
+      key = activeKey(await loadMC(false, c.pick ? c.pick.cohorts : hostCohorts())); if (!key) { try { toast('No active checkpoint found in Mission Control. Pick one by hand.'); } catch (e) {} return null; }
+    }
     const all = merge(setups, S.mc); return all.find(function (c) { return c.key === key; }) || null;
   }
   async function create() {
-    const f = readForm(); const cp = await resolveCp(f); const s = buildSession(f, null, cp);
-    if (L.hostCapabilities && L.hostCapabilities.scopedToCohorts) { s.allCohorts = false; s.cohorts = (L.me && Array.isArray(L.me.managedCohorts)) ? L.me.managedCohorts.slice() : []; }
+    const f = readForm(); const cp = await resolveCp(f); if (cp === false) return null; const s = buildSession(f, null, cp);
+    const c = f.cpMode === 'mc' ? formCohorts(f) : null; if (c && c.pick) { s.allCohorts = false; s.cohorts = c.pick.cohorts.slice(); }
+    if (L.hostCapabilities && L.hostCapabilities.scopedToCohorts) { s.allCohorts = false; const mine = (L.me && Array.isArray(L.me.managedCohorts)) ? L.me.managedCohorts.slice() : [], both = c && c.pick ? mine.filter(function (m) { return c.pick.cohorts.map(low).indexOf(low(m)) !== -1; }) : []; s.cohorts = both.length ? both : mine; }
     modalClose(); L.liveEditingSession = s; render();
     toast('⏱ ' + (s.selfPaced ? 'Encore' : 'X-Live session') + ' built' + (s.selfPaced ? '' : ' · ' + s.chain.totalMin + ' min') + (cp ? ' · Checkpoint ' + cp.greek : '') + ' · review it, then SAVE');
     return s;
@@ -15808,7 +15857,7 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
   // ── Checkpoint Setups editor (host) ──
   async function openSetups(key) {
     if (!L.isHost) return;
-    const setups = await loadSetups(); await loadMC();
+    const setups = await loadSetups(); await loadMC(false, []);
     S.edit = { items: JSON.parse(JSON.stringify(setups)), key: key || (S.edit && S.edit.key) || 'alpha', msg: '' };
     renderSetups();
   }
@@ -15816,7 +15865,8 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
     const e = S.edit, all = merge(e.items, S.mc), cp = all.find(function (c) { return c.key === e.key; }) || all[0], su = cp.setup;
     const tabs = all.map(function (c, ci) { const filled = c.setup.learningTarget || c.setup.recap.url || c.setup.full.url || c.setup.guideUrl; return (!ci || all[ci - 1].season !== c.season ? '<div class="xc-fix" style="flex-basis:100%">Season ' + c.season + ' · one letter is one week</div>' : '') + '<button class="xc-tab' + (c.key === cp.key ? ' on' : '') + '" onclick="xlChain.pick(\'' + c.key + '\')" title="' + esc(c.title) + '">' + c.n + ' ' + c.greek + (filled ? ' ●' : '') + '</button>'; }).join('');
     const vhint = function (v) { return v.kind === 'drive' ? '<div class="xc-warn">Google Drive videos play but cannot pause for questions. Use an unlisted YouTube video for check-for-understanding stops.</div>' : (v.url && v.kind === 'other' ? '<div class="xc-warn">Not a YouTube or Google Drive link.</div>' : (v.kind === 'youtube' ? '<div class="xc-ok">YouTube video found · stops supported</div>' : '')); };
-    const mc = cp.mc ? 'Mission Control: ' + esc(cp.mc.name) + ' · ' + esc(cp.mc.status) + (cp.mc.startDate ? ' · ' + esc(cp.mc.startDate) + ' to ' + esc(cp.mc.endDate) : '') : 'Not found in Mission Control (read only)';
+    const live = (S.recs || []).filter(function (x) { return x.status === 'active' && x.letters.indexOf(cp.key) !== -1; }), shown = live.length > 1 ? live : cp.mc ? [cp.mc] : [];
+    const mc = shown.length ? 'Mission Control: ' + shown.map(function (x) { return esc(x.name) + (x.label ? ' (' + esc(x.label) + ')' : '') + ' · ' + esc(x.status) + (x.startDate ? ' · ' + esc(x.startDate) + ' to ' + esc(x.endDate) : ''); }).join('; ') : 'Not found in Mission Control (read only)';
     return '<div class="cardT">📍 Checkpoint Setups</div><div class="xc-tabs">' + tabs + '</div>' +
       '<div class="xc-cp"><b>Season ' + cp.season + ', week ' + cp.n + ' · ' + cp.greek + '</b> · ' + esc(cp.title) + '<div class="xc-fix">' + esc(cp.content) + '</div>' +
       '<div class="xc-fix">X-Gem: ' + (cp.xgem.length ? esc(cp.xgem.join(' → ')) : 'not designed yet') + ' · Campaign: ' + esc(cp.actLabel) + ' · ' + mc + '</div>' +
@@ -15860,7 +15910,9 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
   }
   async function followMC(s) {
     if (!s || !s.mcLink || !L.isHost) return null;
-    const mc = await loadMC(true), key = activeKey(mc); if (!key) return null;
+    const mc = await loadMC(true, sessionCohorts(s));
+    if (runningCohorts(S.recs, sessionCohorts(s)).length) { try { toast('This session covers cohorts on different checkpoints, so it keeps the one it has.'); } catch (e) {} return null; }
+    const key = activeKey(mc); if (!key) return null;
     const cp = merge(await loadSetups(true), mc).find(function (c) { return c.key === key; });
     if (cp && s.checkpoint !== cp.key) { applyCheckpoint(s, cp); try { await saveSession(s); } catch (e) {} }
     return cp;
@@ -15892,7 +15944,7 @@ body.xs-live #proj{padding-top:calc(30px + var(--xs-barh,0px))}
 
   window.xlChain = { open: open, sync: sync, create: create, openSetups: openSetups, pick: pick, edit: edit, saveSetups: doSave, buildPlan: buildPlan, buildSession: buildSession, applyCheckpoint: applyCheckpoint,
     merge: merge, activeKey: activeKey, parseVideo: parseVideo, cleanSetup: cleanSetup, loadSetups: loadSetups, loadMC: loadMC, followMC: followMC, launchPlan: launchPlan, endWhole: endWhole,
-    CPS: CPS, cpKeysFromRecord: cpKeysFromRecord, PRESETS: PRESETS, LIMITS: LIMITS, state: S };
+    CPS: CPS, mcFor: mcFor, runningCohorts: runningCohorts, recordCohorts: recordCohorts, cpKeysFromRecord: cpKeysFromRecord, PRESETS: PRESETS, LIMITS: LIMITS, state: S };
 })();
 
 </script>
