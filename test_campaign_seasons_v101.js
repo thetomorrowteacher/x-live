@@ -15,12 +15,14 @@ const ok = (c, m, x) => { assert.ok(c, m + (x === undefined ? '' : ' -> ' + JSON
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e).slice(0, 200)));
   await pg.goto('file://' + file); await pg.waitForFunction(() => window.xlChain && typeof L !== 'undefined' && L.cfg, { polling: 100 });
   const D = await pg.evaluate(() => JSON.parse(JSON.stringify(PFLX_STORY, (k, v) => k === 'act' ? undefined : v)));
-  const all = D.acts.flatMap(a => a.quests), ids = all.map(q => q.id), weeks = D.seasons.flatMap(s => s.weeks), order = weeks.map(w => w.g.toLowerCase());
-  ok(D.seasons.length === 2 && D.seasons.every(s => s.weeks.length === 10) && weeks.every((w, i) => w.cp === 's' + (i < 10 ? 1 : 2) + '-c' + (Math.floor((i % 10) / 2) + 1)), 'two seasons of ten letters, two letters to a checkpoint');
-  ok(weeks.flatMap(w => w.turnins.map(t => t.id)).join(' ') === TEMPLATE, 'turn-in ids are the template’s, in order');
+  const all = D.acts.flatMap(a => a.quests), ids = all.map(q => q.id), letters = D.seasons.flatMap(s => s.letters), order = letters.map(w => w.g.toLowerCase());
+  ok(D.seasons.length === 4 && D.seasons.every(s => s.letters.length === 5) && letters.every((w, i) => w.cp === 's' + (Math.floor(i / 5) + 1) + '-c' + (i % 5 + 1)), 'four seasons of five letters, one checkpoint a letter');
+  const seasonOf = k => Math.floor(order.indexOf(k) / 5) + 1;
+  ok(D.acts.every(a => a.quests.every(q => seasonOf(q.letter) === a.season)), 'no level crosses a season');
+  ok(letters.flatMap(w => w.turnins.map(t => t.id)).join(' ') === TEMPLATE, 'turn-in ids are the template’s, in order');
   ok(OLD.every(id => ids.includes(id)) && new Set(ids).size === ids.length, 'every older quest id is still there, once');
-  const seq = all.map(q => order.indexOf(q.wk)); ok(seq.every((n, i) => n >= 0 && (!i || n >= seq[i - 1])), 'quests run in week order');
-  ok(order.every(k => all.some(q => q.wk === k)), 'every week has at least one quest');
+  const seq = all.map(q => order.indexOf(q.letter)); ok(seq.every((n, i) => n >= 0 && (!i || n >= seq[i - 1])), 'quests run in letter order');
+  ok(order.every(k => all.some(q => q.letter === k)), 'every letter has at least one quest');
   ok(all.every((q, i) => (q.needs || []).every(n => ids.indexOf(n) >= 0 && ids.indexOf(n) < i)), 'no quest waits on one that comes later');
   ok(!OLD.some(id => (all.find(q => q.id === id).needs || []).some(n => !OLD.includes(n))), 'no older quest is newly locked behind a new one');
   ok(!/Google Classroom|ASBGV/.test(JSON.stringify(D)), 'no school-only wording in the campaign');
@@ -32,7 +34,7 @@ const ok = (c, m, x) => { assert.ok(c, m + (x === undefined ? '' : ' -> ' + JSON
   const save = n => { const done = {}; OLD.slice(0, n).forEach(k => { done[k] = '2026-12-01'; }); return { v: 2, done, xc: 4000, xp: 2000, client: 'aiko', hero: { name: 'Nova' }, pitch: { problem: 'kept words' }, log: [{ state: 's' }] }; };
   const text = () => pg.evaluate(() => document.getElementById('sm-root').innerText);
   await open(save(20)); // stopped in the old Developer's Workshop
-  ok(/Season 2 · (Nu|Pi|Omicron)/i.test(await text()), 'a player in the Workshop stays in Season 2, not sent back to Digital Citizen', (await text()).slice(0, 300));
+  ok(/Season 3 · (Nu|Pi|Omicron)/i.test(await text()), 'a player in the Workshop stays in Season 3, not sent back to Digital Citizen', (await text()).slice(0, 300));
   ok(await pg.evaluate(() => { const g = xlStoryStage(L.story.byId[L.me.id]); return g.act.id === 'act4' && g.next.id === 'ws-story' && g.pct === Math.round(2000 / 46); }), 'the host panel reads the same place, and percent counts all 46');
   await pg.evaluate(() => pflxStoryGo('quest', 'a6-pitch'));
   await open(save(29));
@@ -47,14 +49,14 @@ const ok = (c, m, x) => { assert.ok(c, m + (x === undefined ? '' : ' -> ' + JSON
   await open(save(6)); if (SHOTS) await pg.waitForTimeout(500);
   await pg.evaluate(() => pflxStoryGo('chapter'));
   const ch = await text();
-  ok(await pg.evaluate(() => [...document.querySelectorAll('.cm-lv.lock .cm-lvbody>b')].map(b => b.textContent).join('|')) === "SparkLab|Pitch Stage|Developer's Workshop 1|FeedForward|Developer's Workshop 2|Creator's Showdown|Final Reload", 'Season 2 stays closed until Season 1 work is done');
-  ok(/Season 1/.test(ch) && /Season 2/.test(ch) && /Alpha to Lambda/.test(ch) && /Nu to Omega/.test(ch), 'the Chapter page shows both seasons');
-  ok(await pg.evaluate(() => [...document.querySelectorAll('.cm-lvbody>b')].map(b => b.textContent).join('|')) === "Arrival|The Alter Ego|The Digital Citizen|BrandBuilder · Phase One|SparkLab|Pitch Stage|Developer's Workshop 1|FeedForward|Developer's Workshop 2|Creator's Showdown|Final Reload|The Locator Key", 'eleven levels in template order, then the key');
+  ok(await pg.evaluate(() => [...document.querySelectorAll('.cm-lv.lock .cm-lvbody>b')].map(b => b.textContent).join('|')) === "SparkLab|Pitch Stage|Developer's Workshop 1|FeedForward|Developer's Workshop 2 · Plan|Developer's Workshop 2 · Exhibit|Creator's Showdown|Final Reload", 'SparkLab and everything after it stay closed until the work before them is done');
+  ok(['Season 1', 'Season 2', 'Season 3', 'Season 4', 'Alpha to Epsilon', 'Zeta to Lambda', 'Nu to Sigma', 'Tau to Omega'].every(x => ch.includes(x)), 'the Chapter page shows four seasons');
+  ok(await pg.evaluate(() => [...document.querySelectorAll('.cm-lvbody>b')].map(b => b.textContent).join('|')) === "Arrival|The Alter Ego|The Digital Citizen|BrandBuilder · Phase One|SparkLab|Pitch Stage|Developer's Workshop 1|FeedForward|Developer's Workshop 2 · Plan|Developer's Workshop 2 · Exhibit|Creator's Showdown|Final Reload|The Locator Key", 'twelve levels in template order, then the key');
   const shot = async (n, full) => { if (!SHOTS) return; await pg.waitForTimeout(600); await pg.evaluate(f => { const r = document.getElementById('xl-cm'); if (r) { r.scrollTop = 0; if (f) { r.style.position = 'absolute'; r.style.height = 'auto'; r.style.overflow = 'visible'; } } }, full); await pg.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: !!full });
     if (full) await pg.evaluate(() => { document.getElementById('xl-cm').removeAttribute('style'); }); };
-  await shot('1-two-seasons', true);
+  await shot('1-four-seasons', true);
   await pg.evaluate(() => pflxStoryGo('level', 'act-digital')); const lv = await text();
-  ok(/Gamma/.test(lv) && /Delta/.test(lv) && /Checkpoint Epsilon \+ Zeta/.test(lv) && /My Code/i.test(lv) && /Prompts and AI Promise/i.test(lv), 'a level groups its missions by week, each with its turn-in');
+  ok(/Gamma/.test(lv) && /Delta/.test(lv) && /Checkpoint 3 of 5 · Weeks 5 and 6/i.test(lv) && /My Code/i.test(lv) && /Prompts and AI Promise/i.test(lv), 'a level groups its missions by week, each with its turn-in');
   await shot('2-level-digital-citizen', true);
   await pg.evaluate(() => pflxStoryGo('level', 'act-showdown')); const sd = await text();
   ok(/Launch Day/.test(sd) && !/Final Submission/i.test(sd), 'Omega’s two turn-ins are split: Launch Day here');
@@ -74,20 +76,22 @@ const ok = (c, m, x) => { assert.ok(c, m + (x === undefined ? '' : ' -> ' + JSON
 
   // Mission Control matching
   const M = await pg.evaluate(async () => { const k = xlChain.cpKeysFromRecord, out = {};
-    out.item = k({ name: 'Anything', templateItem: 's1-c3' }); out.two = k({ name: 'Checkpoint Theta + Iota' }); out.one = k({ name: 'Checkpoint Zeta' }); out.none = k({ name: 'Spring pilot' }); out.eta = k({ name: 'Checkpoint Eta' });
+    out.item = k({ name: 'Anything', templateItem: 's2-c1' }); out.two = k({ name: 'Checkpoint Theta + Iota' }); out.one = k({ name: 'Checkpoint Zeta' }); out.none = k({ name: 'Spring pilot' }); out.eta = k({ name: 'Checkpoint Eta' });
     const db = { pflx_mc_checkpoints: { items: [
-      { id: 'new1', name: 'Checkpoint Gamma + Delta', templateItem: 's1-c2', status: 'active', startDate: '2027-02-08', endDate: '2027-02-21' },
+      { id: 'a1', name: 'Checkpoint Alpha', templateItem: 's1-c1', status: 'active', startDate: '2027-01-25', endDate: '2027-02-07' },
+      { id: 'new1', name: 'Checkpoint Gamma', templateItem: 's1-c3', status: 'active', startDate: '2027-02-22', endDate: '2027-03-07' },
+      { id: 'vision', name: 'Checkpoint Delta', status: 'active', startDate: '2027-03-01' },
       { id: 'old', name: 'Checkpoint Gamma', status: 'completed', startDate: '2027-06-01' }] } };
-    window.kvLoad = async key => db[key] || null; const mc = await xlChain.loadMC(true); out.rec = [mc.gamma.id, mc.delta.id];
-    const at = d => xlChain.activeKey(mc, d + 'T10:00:00'); out.days = [at('2027-02-07'), at('2027-02-08'), at('2027-02-14'), at('2027-02-15'), at('2027-02-28')]; return out; });
-  ok(M.item.join() === 'epsilon,zeta' && M.two.join() === 'theta,iota' && M.one.join() === 'zeta' && !M.none.length && !M.eta.length, 'records match by template key first, then by every letter in the name', M);
-  ok(M.rec.join() === 'new1,new1', 'a running checkpoint wins over an older one with the same letter');
-  ok(M.days.join() === 'gamma,gamma,gamma,delta,delta', 'the date picks the letter inside a two-week checkpoint', M.days);
-  // two cohorts at once: one in Season 1, one in Season 2; names are a group of two cohorts and a plain one
+    window.kvLoad = async key => db[key] || null; const mc = await xlChain.loadMC(true); out.rec = [mc.alpha.id, mc.gamma.id, String(mc.delta)];
+    const at = d => xlChain.activeKey(mc, d + 'T10:00:00'); out.days = [at('2027-01-24'), at('2027-02-07'), at('2027-02-21'), at('2027-02-22'), at('2027-04-01')]; return out; });
+  ok(M.item.join() === 'zeta' && M.two.join() === 'theta,iota' && M.one.join() === 'zeta' && !M.none.length && !M.eta.length, 'records match by template key first, then by every letter in the name', M);
+  ok(M.rec.join() === 'a1,new1,undefined', 'a running template checkpoint wins over older ones, whatever their names');
+  ok(M.days.join() === 'alpha,alpha,alpha,gamma,gamma', 'with earlier checkpoints still open, today is the one that started last', M.days);
+  // two cohorts at once: one in Season 1, one in Season 3; names are a group of two cohorts and a plain one
   const C = await pg.evaluate(async () => {
     const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), rec = (id, item, who, status) => ({ id, name: 'Checkpoint ' + id, templateItem: item, status, startDate: day(-3), endDate: day(10), assignedTo: who });
     window.__two = { cohortGroups: [{ id: 'cg-1', name: 'New Crew', cohorts: ['Lab A', 'Lab B'] }, { id: 'cg-2', name: 'Veterans', cohorts: [] }],
-      pflx_mc_checkpoints: { items: [rec('open', 's1-c3', 'all', 'active'), rec('new', 's1-c1', ['New Crew'], 'active'), rec('vet', 's2-c1', ['cg-2'], 'active'), rec('vetold', 's1-c1', ['Veterans'], 'completed')] } };
+      pflx_mc_checkpoints: { items: [rec('open', 's1-c3', 'all', 'active'), rec('new', 's1-c1', ['New Crew'], 'active'), rec('vet', 's3-c1', ['cg-2'], 'active'), rec('vetold', 's1-c1', ['Veterans'], 'completed')] } };
     const was = window.kvLoad; window.kvLoad = async k => window.__two[k] ? JSON.parse(JSON.stringify(window.__two[k])) : null; window.saveSession = async s => s; window.__toast = []; window.toast = m => window.__toast.push(m);
     const X = xlChain, go = async o => { const s = X.buildSession({ cpMode: 'mc' }, null, null); Object.assign(s, { id: 'T' }, o); await X.followMC(s); return s.checkpoint || null; }, out = {};
     L.isHost = true; L.realIsHost = true; L.cfg.cohorts = [];
@@ -98,13 +102,13 @@ const ok = (c, m, x) => { assert.ok(c, m + (x === undefined ? '' : ' -> ' + JSON
     await X.open(); const sel = (id, v) => { const e = document.getElementById(id); e.value = v; e.onchange(); };
     out.before = !!document.getElementById('xcCoh'); sel('xcCp', 'mc'); out.opts = [...document.querySelectorAll('#xcCoh option')].map(o => o.textContent);
     out.blocked = await X.create(); sel('xcCoh', 'New Crew'); return out; });
-  ok(C.a === 'alpha' && C.v === 'nu' && C.other === 'epsilon', 'each cohort follows its own checkpoint, through its cohort group; others get the one open to everyone', C);
+  ok(C.a === 'alpha' && C.v === 'nu' && C.other === 'gamma', 'each cohort follows its own checkpoint, through its cohort group; others get the one open to everyone', C);
   ok(C.both === 'zeta' && C.warned === 1, 'a session for cohorts on different letters keeps its checkpoint and says so', C);
   ok(C.old === 'vetold' && C.runs.join() === 'New Crew:alpha,Veterans:nu', 'a finished season stays with its cohort', C);
-  ok(!C.before && C.opts.join('|') === 'Choose a cohort|New Crew · Season 1 · Alpha|Veterans · Season 2 · Nu' && C.blocked === null, 'the builder asks which cohort, and waits for the answer', C);
+  ok(!C.before && C.opts.join('|') === 'Choose a cohort|New Crew · Season 1 · Alpha|Veterans · Season 3 · Nu' && C.blocked === null, 'the builder asks which cohort, and waits for the answer', C);
   await shot('6-host-two-cohorts');
   const B = await pg.evaluate(async () => { const s = await xlChain.create(); const same = xlChain.runningCohorts([{ status: 'active', who: ['a'], cohorts: ['a'], label: 'a', letters: ['alpha'] }, { status: 'active', who: ['b'], cohorts: ['b'], label: 'b', letters: ['alpha'] }], []); L.liveEditingSession = null;
-    window.kvLoad = async k => k === 'pflx_mc_checkpoints' ? { items: [{ id: 'new1', name: 'Checkpoint Gamma + Delta', templateItem: 's1-c2', status: 'active', startDate: '2027-02-08', endDate: '2027-02-21' }] } : null; await xlChain.loadMC(true);
+    window.kvLoad = async k => k === 'pflx_mc_checkpoints' ? { items: [{ id: 'new1', name: 'Checkpoint Gamma', templateItem: 's1-c3', status: 'active', startDate: '2027-02-08', endDate: '2027-02-21' }] } : null; await xlChain.loadMC(true);
     return { cp: s.checkpoint, all: s.allCohorts, who: s.cohorts, same: same.length }; });
   ok(B.cp === 'alpha' && B.all === false && B.who.join() === 'Lab A,Lab B', 'the session is made for the chosen cohort', B);
   ok(B.same === 0, 'no question when both cohorts are on the same letter');

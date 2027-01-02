@@ -12,14 +12,14 @@ function story(text) {
   const w = {}; new Function('window', text.slice(i, j))(w); return w.PFLX_STORY;
 }
 const D = story(src);
-const GREEK = {}; D.seasons.forEach(s => s.weeks.forEach(w => { GREEK[w.g.toLowerCase()] = w.g; }));
+const GREEK = {}; D.seasons.forEach(s => s.letters.forEach(w => { GREEK[w.g.toLowerCase()] = w.g; }));
 // strand, X-Gem, stats: what the Evo side reads for each level
 const SPEC = {
   act0: ['CN', 'X-Bot', ['GUARD', 'LUCK']], act1: ['CN', 'CharacterForge', ['GUARD', 'LUCK']],
   'act-digital': ['RE', 'X-Bot', ['GUARD']], act2: ['CN', 'ClientCall', ['GUARD', 'LUCK']],
   act3: ['ID', 'ThinkTable', ['HACK']], 'act-pitch': ['PR', 'X-Bot', ['POWER', 'SPEED']],
   act4: ['CR', 'ProtoDev', ['POWER']], act5: ['RE', 'ProtoDev', ['GUARD']],
-  act6: ['PR', 'ProtoDev', ['POWER', 'SPEED']], 'act-showdown': ['CR', 'all four', ['POWER', 'SPEED']],
+  act6: ['PR', 'ProtoDev', ['POWER', 'SPEED']], 'act-exhibit': ['PR', 'ProtoDev', ['POWER', 'SPEED']], 'act-showdown': ['CR', 'all four', ['POWER', 'SPEED']],
   'act-reload': ['PR', 'all four', ['POWER', 'SPEED']]
 };
 const total = D.acts.reduce((n, a) => n + a.quests.length, 0);
@@ -29,9 +29,9 @@ const SMF = { version: '1.0', acts: D.acts.map(a => ({ id: a.id, n: a.n, title: 
 function seasonActs() {
   return D.acts.map(a => { const [strand, gem, stats] = SPEC[a.id], last = a.quests[a.quests.length - 1];
     return { id: a.id, n: a.n, title: a.title, sub: a.sub, accent: a.accent, season: a.season, project: a.title,
-      checkpoint: [...new Set(a.quests.map(q => GREEK[q.wk]))].join(', '), strand, gem,
+      checkpoint: [...new Set(a.quests.map(q => GREEK[q.letter]))].join(', '), strand, gem,
       quests: a.quests.map(q => ({ id: q.id, title: q.title, kind: q.kind, xc: q.xc, xp: q.xp, mins: q.mins, blurb: q.blurb, needs: q.needs || [], link: q.link || null,
-        cp: q.cp || GREEK[q.wk], mc: 'job:' + q.id, node: '', strand, stats, syncXp: q.xp, orbs: Math.round(q.xp / 5), checkpointGate: q === last })) }; });
+        cp: q.cp || GREEK[q.letter], mc: 'job:' + q.id, node: '', strand, stats, syncXp: q.xp, orbs: Math.round(q.xp / 5), checkpointGate: q === last })) }; });
 }
 // keeps the spacing the season spec has always had ("a": 1, "b": 2), which tests match on
 function spaced(v) {
@@ -44,7 +44,7 @@ const out = src.split('\n').map(line => {
   if (line.startsWith('window.SMF_STORY = window.SMF_STORY || {')) return 'window.SMF_STORY = window.SMF_STORY || ' + JSON.stringify(SMF) + ';';
   if (line.startsWith('window.SMF_SEASON = {')) {
     const o = JSON.parse(line.slice('window.SMF_SEASON = '.length).replace(/;\s*$/, ''));
-    o.acts = seasonActs(); o.checkpoints = D.seasons.flatMap(s => s.weeks.map(w => w.g));
+    o.acts = seasonActs(); o.checkpoints = D.seasons.flatMap(s => s.letters.map(w => w.g));
     return 'window.SMF_SEASON = ' + spaced(o) + ';';
   }
   return line;
