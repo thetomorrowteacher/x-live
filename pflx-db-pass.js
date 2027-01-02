@@ -87,6 +87,22 @@
 
   // ---- data requests ----
   function isData(u) { return u.indexOf(BASE + '/rest/v1/') === 0 || u.indexOf(BASE + '/storage/v1/') === 0; }
+  // Published portfolios and the shared look stay open to visitors, through a list that holds only those rows.
+  var OPEN = /^(pflx_portfolio_pub_[^,]+|published_portfolio_[^,]+|pflx_active_skin_global|pflx_loading_gallery)$/;
+  function openUrl(u, method) {
+    if (u.indexOf(BASE + '/rest/v1/app_data?') !== 0 || !/^(GET|HEAD)$/i.test(method || 'GET')) return '';
+    try { var k = new w.URL(u).searchParams.getAll('key'); } catch (e) { return ''; }
+    if (k.length !== 1) return '';
+    var m = /^eq\.(.+)$/.exec(k[0]) || /^in\.\((.+)\)$/.exec(k[0]); if (!m) return '';
+    var ok = m[1].split(',').every(function (x) { return OPEN.test(x.replace(/^"|"$/g, '')); });
+    return ok ? u.replace('/rest/v1/app_data?', '/rest/v1/app_data_public?') : '';
+  }
+  function signedOut(input, init, url) {
+    var alt = openUrl(url, (init && init.method) || (typeof input === 'object' && input.method));
+    if (!alt) return realFetch(input, init);
+    var opt = init || (typeof w.Request === 'function' && input instanceof w.Request ? { headers: input.headers } : undefined);
+    return realFetch(alt, opt).then(function (r) { return r.status === 404 ? realFetch(input, init) : r; });
+  }
   // PFLX server routes: this app's own, and the two apps the others call.
   function appRoute(u) {
     try { var x = new w.URL(u, w.location.href); } catch (e) { return ''; }
@@ -110,7 +126,7 @@
     if (route) return askRoute(input, init, route);
     if (!isData(url)) return realFetch(input, init);
     return get().then(function (t) {
-      if (!t) return realFetch(input, init);
+      if (!t) return signedOut(input, init, url);
       var isReq = typeof w.Request === 'function' && input instanceof w.Request;
       var spare = isReq ? input.clone() : input;
       var h = new w.Headers((init && init.headers) || (isReq ? input.headers : undefined));
