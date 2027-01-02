@@ -9652,7 +9652,9 @@ async function xlLkToken(room, identity, publish) {
   const cfg = xlLiveKitCfg(); if (!cfg) throw new Error('LiveKit not configured');
   const u = cfg.tokenUrl + (cfg.tokenUrl.indexOf('?') === -1 ? '?' : '&') + 'room=' + encodeURIComponent(room) + '&identity=' + encodeURIComponent(identity) + '&publish=' + (publish ? 1 : 0);
   // PATCH X-LIVE v0.37.1 -- Supabase functions need the anon headers (verify_jwt).
-  const opts = xlLkIsSupabase(cfg.tokenUrl) ? { headers: SB_HEADERS } : undefined;
+  // The sign-in pass says who is asking, so only real hosts can share a screen.
+  const pass = (window.pflxAuth && window.pflxAuth.token && window.pflxAuth.token()) || '';
+  const opts = xlLkIsSupabase(cfg.tokenUrl) ? { headers: Object.assign({}, SB_HEADERS, pass ? { 'x-pflx-pass': pass } : {}) } : undefined;
   const r = await fetch(u, opts);
   let d = null; try { d = await r.json(); } catch (e) {}
   if (!r.ok) throw new Error((d && d.error) || ('token endpoint ' + r.status));
