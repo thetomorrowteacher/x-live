@@ -94,8 +94,8 @@ const { chromium } = require('playwright'); const assert = require('assert'); co
   ok(en.title === 'Encore' && en.selfPaced === true && en.strictTimer === 'manual' && en.encore.mode === 'optional' && en.slides.length === 2 && en.slides.every(x => !(x.duration > 0)), 'the Encore template is self-paced: no host clock, optional mode, workshop then exit');
   ok(en.sevPlan.length === 0, 'an Encore carries no System Events');
   const cps = await pg.evaluate(() => xlChain.CPS.map(c => c.greek + ':' + c.n).join());
-  ok(cps === 'Alpha:1,Beta:2,Gamma:3,Delta:4,Omicron:5,Sigma:6,Zeta:7,Nu:8,Psi:9,Omega:10', 'the locked base has ten checkpoints in Ennis’s order');
-  ok(await pg.evaluate(() => xlChain.CPS.filter(c => /PushPoint/.test(c.xgem.join())).map(c => c.key).join() === 'zeta,nu' && xlChain.CPS[0].xgem[0] === 'CharacterForge' && xlChain.CPS[2].xgem[0] === 'ClientCall' && xlChain.CPS[3].xgem[0] === 'ThinkTable'), 'X-Gems match the outline (CharacterForge, ClientCall, ThinkTable, PushPoint at Zeta and Nu)');
+  ok(cps === 'Alpha:1,Beta:2,Gamma:3,Delta:4,Epsilon:5,Zeta:1,Theta:2,Iota:3,Kappa:4,Lambda:5,Nu:1,Omicron:2,Pi:3,Rho:4,Sigma:5,Tau:1,Chi:2,Xi:3,Psi:4,Omega:5', 'the base has the season template’s twenty letters in order, ten weeks a season');
+  ok(await pg.evaluate(() => xlChain.CPS.filter(c => /PushPoint/.test(c.xgem.join())).map(c => c.key).join() === 'rho' && ['alpha:CharacterForge', 'zeta:ClientCall', 'theta:ThinkTable', 'nu:ProtoDev'].every(x => xlChain.CPS.find(c => c.key === x.split(':')[0]).xgem[0] === x.split(':')[1])), 'X-Gems follow their projects (CharacterForge, ClientCall, ThinkTable, ProtoDev, PushPoint at Rho)');
   ok(await pg.evaluate(() => xlChain.CPS.every(c => c.act && c.actLabel && c.quests.length)), 'every checkpoint is tied to a campaign act and its quests');
   ok(await pg.evaluate(() => [['https://youtu.be/dQw4w9WgXcQ', 'youtube'], ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5', 'youtube'], ['https://drive.google.com/file/d/1AbC_dEf/view', 'drive'], ['https://example.com/x', 'other'], ['', '']].every(a => xlChain.parseVideo(a[0]).kind === a[1])), 'video links are recognised as YouTube, Drive or other');
   // mocked storage
@@ -113,7 +113,7 @@ const { chromium } = require('playwright'); const assert = require('assert'); co
   // setups editor
   await pg.evaluate(() => xlChain.openSetups('gamma'));
   await pg.waitForSelector('#xsLt');
-  ok(await pg.evaluate(() => /Checkpoint Gamma/.test(document.getElementById('modalBox').innerHTML) && /active/.test(document.getElementById('modalBox').innerHTML) && /ClientCall/.test(document.getElementById('modalBox').innerHTML)), 'the editor shows the checkpoint, its X-Gem and the Mission Control status');
+  ok(await pg.evaluate(() => /Season 1, checkpoint 3 · Gamma/.test(document.getElementById('modalBox').innerHTML) && /active/.test(document.getElementById('modalBox').innerHTML) && /Turn-in: My Code/.test(document.getElementById('modalBox').innerHTML)), 'the editor shows the checkpoint, its X-Gem and the Mission Control status');
   await pg.fill('#xsLt', 'I can build an empathy map from a client interview.'); await pg.fill('#xsRecap', 'https://youtu.be/dQw4w9WgXcQ'); await pg.fill('#xsFull', 'https://drive.google.com/file/d/1AbC_dEf/view'); await pg.fill('#xsGuide', 'https://docs.google.com/document/d/abc');
   await pg.click('text=4 Delta'); await pg.waitForSelector('#xsLt');
   ok(await pg.evaluate(() => document.getElementById('xsLt').value === ''), 'switching checkpoint shows that checkpoint’s own fields');
@@ -126,17 +126,17 @@ const { chromium } = require('playwright'); const assert = require('assert'); co
   ok(await pg.evaluate(() => !('pflx_mc_checkpoints_written' in window) && Object.keys(window.__db).sort().join() === 'pflx_mc_checkpoints,pflx_xlive_cp_setup'), 'only the X-Live setup key was written');
   // building on a checkpoint
   const gs = await pg.evaluate(async () => { xlChain.state.setups = null; const setups = await xlChain.loadSetups(true); const cp = xlChain.merge(setups, await xlChain.loadMC()).find(c => c.key === 'gamma'); const x = xlChain.buildSession({ cpMode: 'gamma' }, null, cp); return JSON.parse(JSON.stringify(x)); });
-  ok(gs.checkpoint === 'gamma' && gs.campaign.act === 'act2' && gs.campaign.quests.includes('a2-cp3'), 'a session on Gamma carries Checkpoint Gamma and Act Two’s quests');
-  ok(/Learning target: I can build an empathy map/.test(gs.slides[0].prompt) && /Act Two/.test(gs.slides[0].prompt) && /ClientCall/.test(gs.slides[0].prompt), 'the briefing shows the checkpoint, learning target, campaign act and X-Gem');
+  ok(gs.checkpoint === 'gamma' && gs.campaign.act === 'act-digital' && gs.campaign.quests.includes('dc-code'), 'a session on Gamma carries Checkpoint Gamma and the Digital Citizen quests');
+  ok(/Learning target: I can build an empathy map/.test(gs.slides[0].prompt) && /Season 1 · The Digital Citizen/.test(gs.slides[0].prompt) && /Mission Control: My Code/.test(gs.slides[0].prompt), 'the briefing shows the learning target, campaign level and turn-in');
   ok(/youtu\.be\/dQw4w9WgXcQ/.test(gs.slides[2].prompt) && /drive\.google\.com/.test(gs.slides[2].prompt) && gs.slides[2].refresh.recap.id === 'dQw4w9WgXcQ' && gs.slides[2].cp === 'gamma', 'the Refresh slide lists the guide and both videos and carries them as data');
   ok(/Learning target: I can build an empathy map/.test(gs.slides[4].prompt), 'the Exit Ticket asks about the learning target');
   const again = await pg.evaluate((x) => { const cp = xlChain.merge({}, {}).find(c => c.key === 'omicron'); xlChain.applyCheckpoint(x, cp); xlChain.applyCheckpoint(x, cp); return JSON.parse(JSON.stringify(x)); }, gs);
   ok(again.checkpoint === 'omicron' && !/Gamma/.test(again.slides[0].prompt) && (again.slides[3].prompt.match(/Daily Growth Log/g) || []).length === 1 && /3 or more entries/.test(again.slides[3].prompt), 're-applying a checkpoint replaces the text instead of stacking it, and Omicron asks for 3 growth-log entries');
-  ok(await pg.evaluate(() => { const c = xlChain.merge({}, {}); return c.find(x => x.key === 'zeta').feedforward === 3 && c.find(x => x.key === 'alpha').feedforward === 0; }), 'FeedForward defaults to 3 on Zeta and 0 on Alpha');
+  ok(await pg.evaluate(() => { const c = xlChain.merge({}, {}); return c.find(x => x.key === 'rho').feedforward === 3 && c.find(x => x.key === 'alpha').feedforward === 0; }), 'FeedForward defaults to 3 on Rho and 0 on Alpha');
   // follow Mission Control
   await pg.evaluate(() => { window.__db.pflx_mc_checkpoints.items[1].status = 'completed'; window.__db.pflx_mc_checkpoints.items[2].status = 'active'; window.__db.pflx_mc_checkpoints.items[2].name = 'Checkpoint Omega'; window.__db.pflx_mc_checkpoints.items[0].status = 'completed'; window.__db.pflx_mc_checkpoints.items[2].startDate = '2026-12-06'; });
   const fl = await pg.evaluate(async () => { const x = xlChain.buildSession({ cpMode: 'mc' }, null, null); x.id = 'FM'; L.sessions = [x]; window.saveSession = async s => s; const cp = await xlChain.followMC(x); return { key: cp && cp.key, sess: x.checkpoint, link: x.mcLink, p: x.slides[0].prompt }; });
-  ok(fl.key === 'omega' && fl.sess === 'omega' && fl.link === true && /Checkpoint Omega/.test(fl.p), 'a session that follows Mission Control adopts the active checkpoint at GO LIVE time');
+  ok(fl.key === 'omega' && fl.sess === 'omega' && fl.link === true && /Omega · Launch Day/.test(fl.p), 'a session that follows Mission Control adopts the active checkpoint at GO LIVE time');
   ok(await pg.evaluate(async () => (await xlChain.followMC({ mcLink: false })) === null), 'a session that does not follow Mission Control is left alone');
   // the button and the creation flow with a checkpoint
   await pg.evaluate(() => { L.sessions = []; L.liveEditingSession = null; L.screen = 'live'; render(); });
