@@ -4,6 +4,7 @@
 <!-- Reality Warp skins from PFLX (PFLX patch 313) -->
 <script src="https://thetomorrowteacher.github.io/tttps-hub/pflx-skin.js" data-app="lite" async></script>
 <meta charset="UTF-8">
+<script src="pflx-db-pass.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>X-Live — Classroom</title>
 <!-- ═══════════════════════════════════════════════════════════════
@@ -8934,6 +8935,7 @@ function xlRealtimeInit() {
     try {
       if (!window.supabase || !window.supabase.createClient) return;
       xlRtClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      if (window.pflxDbPass) window.pflxDbPass.bind(xlRtClient);
       xlRtClient.channel('xlive-sessions')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'app_data', filter: 'key=eq.sessions' }, function (payload) {
           const row = payload && (payload.new || payload.record);
