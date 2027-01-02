@@ -87,8 +87,27 @@
 
   // ---- data requests ----
   function isData(u) { return u.indexOf(BASE + '/rest/v1/') === 0 || u.indexOf(BASE + '/storage/v1/') === 0; }
+  // PFLX server routes: this app's own, and the two apps the others call.
+  function appRoute(u) {
+    try { var x = new w.URL(u, w.location.href); } catch (e) { return ''; }
+    if (x.pathname.indexOf('/api/') !== 0) return '';
+    if (x.origin === w.location.origin) return 'own';
+    return /^https:\/\/(pflx-(xcoin-app|darkcampus)\.vercel\.app|(xcoin|darkcampus)\.prototypeflx\.com)$/.test(x.origin) ? 'other' : '';
+  }
+  function askRoute(input, init, kind) {
+    return get().then(function (t) {
+      var pass = !t && kind === 'own' ? signInPass() : '';
+      if (!t && !pass) return realFetch(input, init);
+      var isReq = typeof w.Request === 'function' && input instanceof w.Request;
+      var h = new w.Headers((init && init.headers) || (isReq ? input.headers : undefined));
+      if (t) h.set('x-pflx-session', t); else h.set('x-pflx-token', pass);
+      return realFetch(input, Object.assign({}, init, { headers: h }));
+    });
+  }
   w.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : (input && (input.url || input.href)) || '';
+    var route = appRoute(url);
+    if (route) return askRoute(input, init, route);
     if (!isData(url)) return realFetch(input, init);
     return get().then(function (t) {
       if (!t) return realFetch(input, init);
